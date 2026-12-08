@@ -4,6 +4,13 @@ All notable changes to PSADDS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the module follows
 [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `Get-ADUserPasswordInfo`: `SyncedHybridUser` column, `$true` when the account has an `mS-DS-ConsistencyGuid`
+  (written by Microsoft Entra Connect when it is the source anchor).
+
 ## [0.4.10] - 2026-11-26
 
 ### Added

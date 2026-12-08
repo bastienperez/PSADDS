@@ -12,6 +12,11 @@
     domain with no maximum password age, and an account with PasswordNotRequired, which lets the user bypass
     any policy and set an empty password.
 
+    SyncedHybridUser is $true when the account has an mS-DS-ConsistencyGuid: Microsoft Entra Connect Sync writes it
+    when mS-DS-ConsistencyGuid is the source anchor, automatic for new deployments since version 1.1.524.0.
+    A deployment that kept objectGUID as source anchor writes nothing there, and an account synced once and then
+    taken out of the sync scope keeps the value: the flag reads the attribute, not the sync scope.
+
     Queries the PDC emulator by default: it is the only domain controller holding an up to date value for
     badPwdCount and lockout state.
 
@@ -53,6 +58,11 @@
     Get-ADGroupMember -Identity 'Helpdesk' | Get-ADUserPasswordInfo
 
     Reports the password state of every member of the 'Helpdesk' group, piped in as user objects.
+
+    .EXAMPLE
+    Get-ADUserPasswordInfo | Where-Object SyncedHybridUser
+
+    Reports only the users with an mS-DS-ConsistencyGuid, the ones synced to Microsoft Entra ID.
 
     .EXAMPLE
     Get-ADUserPasswordInfo -SimulatedMaxPasswordAgeDays 180 | Where-Object SimulatedPasswordExpired
@@ -141,7 +151,7 @@ function Get-ADUserPasswordInfo {
             Write-Verbose 'No Fine Grained Password Policy in this domain, the default domain password policy applies to every user'
         }
 
-        $attributes = 'DisplayName', 'msDS-UserPasswordExpiryTimeComputed', 'PasswordNeverExpires', 'pwdLastSet', 'Enabled', 'badPwdCount', 'badPasswordTime', 'LastLogonDate', 'PasswordNotRequired', 'CannotChangePassword', 'mail', 'UserPrincipalName'
+        $attributes = 'DisplayName', 'msDS-UserPasswordExpiryTimeComputed', 'PasswordNeverExpires', 'pwdLastSet', 'Enabled', 'badPwdCount', 'badPasswordTime', 'LastLogonDate', 'PasswordNotRequired', 'CannotChangePassword', 'mail', 'UserPrincipalName', 'mS-DS-ConsistencyGuid'
     }
 
     process {
@@ -309,6 +319,7 @@ function Get-ADUserPasswordInfo {
             PasswordNeverExpires            = $user.PasswordNeverExpires
             CannotChangePassword            = $user.CannotChangePassword
             UserPrincipalName               = $user.UserPrincipalName
+            SyncedHybridUser                = [bool]$user.'mS-DS-ConsistencyGuid'
             Mail                            = $user.mail
             PasswordLastSetUTCTime          = $pwdLastSet
             PasswordPolicy                  = $policy
