@@ -39,6 +39,11 @@
       as if only the GPO/PSO changed and no account was touched. An account with PasswordNeverExpires stays
       unaffected ($null / $false), since that flag on the account overrides the policy.
 
+    .PARAMETER SyncedHybridUserOnly
+    Reports only the users with an mS-DS-ConsistencyGuid (SyncedHybridUser), for instance to align the on-premises
+    password policy with the Microsoft Entra ID one for the synced accounts. Without Identity, the filter runs in
+    the LDAP query itself (mS-DS-ConsistencyGuid=*). With Identity, the other users given are skipped.
+
     .EXAMPLE
     Get-ADUserPasswordInfo
 
@@ -60,7 +65,7 @@
     Reports the password state of every member of the 'Helpdesk' group, piped in as user objects.
 
     .EXAMPLE
-    Get-ADUserPasswordInfo | Where-Object SyncedHybridUser
+    Get-ADUserPasswordInfo -SyncedHybridUserOnly
 
     Reports only the users with an mS-DS-ConsistencyGuid, the ones synced to Microsoft Entra ID.
 
@@ -117,7 +122,10 @@ function Get-ADUserPasswordInfo {
 
         [Parameter(Mandatory = $false)]
         [ValidateRange(1, [int]::MaxValue)]
-        [int]$SimulatedMaxPasswordAgeDays
+        [int]$SimulatedMaxPasswordAgeDays,
+
+        [Parameter(Mandatory = $false)]
+        [switch]$SyncedHybridUserOnly
     )
 
     begin {
@@ -171,6 +179,11 @@ function Get-ADUserPasswordInfo {
                     continue
                 }
 
+                if ($SyncedHybridUserOnly.IsPresent -and -not $u.'mS-DS-ConsistencyGuid') {
+                    Write-Verbose "$($u.SamAccountName) skipped: no mS-DS-ConsistencyGuid (SyncedHybridUserOnly)"
+                    continue
+                }
+
                 $usersFound.Add($u)
             }
         }
@@ -180,7 +193,13 @@ function Get-ADUserPasswordInfo {
         if (-not $anyIdentityGiven) {
             Write-Verbose 'Processing all users'
             try {
-                $usersFound = Get-ADUser -Filter * -Properties $attributes -ErrorAction Stop -Server $Server
+                if ($SyncedHybridUserOnly.IsPresent) {
+                    Write-Verbose 'Only the users with an mS-DS-ConsistencyGuid (SyncedHybridUserOnly)'
+                    $usersFound = Get-ADUser -LDAPFilter '(mS-DS-ConsistencyGuid=*)' -Properties $attributes -ErrorAction Stop -Server $Server
+                }
+                else {
+                    $usersFound = Get-ADUser -Filter * -Properties $attributes -ErrorAction Stop -Server $Server
+                }
             }
             catch {
                 Write-Warning "$($_.Exception.Message)"

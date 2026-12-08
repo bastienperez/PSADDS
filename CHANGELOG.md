@@ -10,6 +10,8 @@ All notable changes to PSADDS are documented here. The format follows
 
 - `Get-ADUserPasswordInfo`: `SyncedHybridUser` column, `$true` when the account has an `mS-DS-ConsistencyGuid`
   (written by Microsoft Entra Connect when it is the source anchor).
+- `Get-ADUserPasswordInfo -SyncedHybridUserOnly`: reports only the users with an `mS-DS-ConsistencyGuid`, filtered in
+  the LDAP query when no identity is given.
 
 ## [0.4.10] - 2026-11-26
 
