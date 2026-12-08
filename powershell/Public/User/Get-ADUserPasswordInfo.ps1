@@ -39,6 +39,11 @@
       as if only the GPO/PSO changed and no account was touched. An account with PasswordNeverExpires stays
       unaffected ($null / $false), since that flag on the account overrides the policy.
 
+    .PARAMETER SimulatedPolicyDate
+    Used with SimulatedMaxPasswordAgeDays: the date the new policy is activated, when the project starts later.
+    The Simulated*Expired columns then tell whether the password will already be expired on that date, instead
+    of today. Defaults to now. The date used is reported in SimulatedPolicyDateUTC.
+
     .PARAMETER SyncedHybridUserOnly
     Reports only the users with an mS-DS-ConsistencyGuid (SyncedHybridUser), for instance to align the on-premises
     password policy with the Microsoft Entra ID one for the synced accounts. Without Identity, the filter runs in
@@ -80,6 +85,12 @@
 
     Same simulation, but for a GPO/PSO only rollout: accounts with PasswordNeverExpires are left out, since
     nothing here plans to touch them.
+
+    .EXAMPLE
+    Get-ADUserPasswordInfo -SyncedHybridUserOnly -SimulatedMaxPasswordAgeDays 180 -SimulatedPolicyDate '2027-01-15' | Where-Object SimulatedPasswordExpired
+
+    Lists the synced users whose password will already be expired when a 180 day policy is activated on
+    January 15, 2027.
 
     .EXAMPLE
     Get-ADUserPasswordInfo | Export-Excel -Path 'C:\temp\PasswordInfo.xlsx' -AutoSize -FreezeTopRow -TableStyle Light9
@@ -125,11 +136,21 @@ function Get-ADUserPasswordInfo {
         [int]$SimulatedMaxPasswordAgeDays,
 
         [Parameter(Mandatory = $false)]
+        [datetime]$SimulatedPolicyDate,
+
+        [Parameter(Mandatory = $false)]
         [switch]$SyncedHybridUserOnly
     )
 
     begin {
         [System.Collections.Generic.List[PSObject]]$passwordSettingsByUser = @()
+
+        if ($PSBoundParameters.ContainsKey('SimulatedPolicyDate') -and -not $SimulatedMaxPasswordAgeDays) {
+            Write-Warning 'SimulatedPolicyDate is only used with SimulatedMaxPasswordAgeDays: ignored.'
+        }
+
+        # pwdLastSet is converted to UTC below: compare it with a UTC reference date
+        $simulatedPolicyDateUTC = if ($PSBoundParameters.ContainsKey('SimulatedPolicyDate')) { $SimulatedPolicyDate.ToUniversalTime() } else { (Get-Date).ToUniversalTime() }
         [System.Collections.Generic.List[PSObject]]$usersFound = @()
         $anyIdentityGiven = $false
 
@@ -315,7 +336,7 @@ function Get-ADUserPasswordInfo {
         if ($SimulatedMaxPasswordAgeDays -and $user.pwdLastSet -and $pwdLastSet -ne [datetime]::new(1601, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)) {
             # Ignores PasswordNeverExpires: the "policy change + flag cleared everywhere" scenario
             $simulatedPasswordExpirationDateUTC = $pwdLastSet.AddDays($SimulatedMaxPasswordAgeDays)
-            if ($pwdLastSet -lt (Get-Date).AddDays(-$SimulatedMaxPasswordAgeDays)) {
+            if ($simulatedPasswordExpirationDateUTC -lt $simulatedPolicyDateUTC) {
                 $simulatedPasswordExpired = $true
             }
 
@@ -360,6 +381,7 @@ function Get-ADUserPasswordInfo {
         }
 
         if ($SimulatedMaxPasswordAgeDays) {
+            $object | Add-Member -MemberType NoteProperty -Name 'SimulatedPolicyDateUTC' -Value $simulatedPolicyDateUTC
             $object | Add-Member -MemberType NoteProperty -Name 'SimulatedPasswordExpirationDateUTC' -Value $simulatedPasswordExpirationDateUTC
             $object | Add-Member -MemberType NoteProperty -Name 'SimulatedPasswordExpired' -Value $simulatedPasswordExpired
             $object | Add-Member -MemberType NoteProperty -Name 'SimulatedPasswordExpirationDateUTCRespectingNeverExpires' -Value $simulatedPasswordExpirationDateUTCRespectingNeverExpires

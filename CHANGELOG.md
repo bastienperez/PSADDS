@@ -12,6 +12,8 @@ All notable changes to PSADDS are documented here. The format follows
   (written by Microsoft Entra Connect when it is the source anchor).
 - `Get-ADUserPasswordInfo -SyncedHybridUserOnly`: reports only the users with an `mS-DS-ConsistencyGuid`, filtered in
   the LDAP query when no identity is given.
+- `Get-ADUserPasswordInfo -SimulatedPolicyDate`: the activation date of the simulated policy, the `Simulated*Expired`
+  columns are computed for that date instead of today (new column `SimulatedPolicyDateUTC`).
 
 ## [0.4.10] - 2026-11-26
 
